@@ -43,9 +43,9 @@ def parse(archive, pair):
     first, second, mask = images
     if first.shape != (1024, 1024, 3) or second.shape != first.shape or mask.shape != first.shape[:2]:
         raise ValueError(f"Unexpected image shapes {[image.shape for image in images]}")
-    if not np.isin(mask, [0, 1, 255]).all():
+    if not np.isin(mask, [0, 1, 156, 255]).all():
         raise ValueError("Expected a binary mask")
-    return first, second, mask > 0
+    return first, second, np.where(mask == 156, -1, mask > 0).astype(np.int8)
 
 
 def prepare():
@@ -65,22 +65,24 @@ def prepare():
                 for digest in hashes:
                     if owner.setdefault(digest, split) != split:
                         raise ValueError("An identical source image occurs in multiple pilot splits")
-                records.append({"source": name, "image_hashes": hashes, "changed_pixels": int(mask.sum())})
+                records.append({"source": name, "image_hashes": hashes, "changed_pixels": int((mask == 1).sum()),
+                                "ignored_pixels": int((mask == -1).sum())})
                 for y in range(0, 1024, 256):
                     for x in range(0, 1024, 256):
                         tile = np.s_[y:y + 256, x:x + 256]
                         first.append(a[tile])
                         second.append(b[tile])
                         masks.append(mask[tile])
-                if not (RUN / f"{split}-sample.png").exists() and mask.any():
+                if not (RUN / f"{split}-sample.png").exists() and (mask == 1).any():
                     colored = b.copy()
-                    colored[mask] = (255, 30, 30)
-                    mask_rgb = np.repeat(mask[:, :, None].astype(np.uint8) * 255, 3, axis=2)
+                    colored[mask == 1] = (255, 30, 30)
+                    mask_rgb = np.repeat(np.where(mask[:, :, None] < 0, 156, mask[:, :, None] * 255).astype(np.uint8), 3, axis=2)
                     Image.fromarray(np.concatenate((a, b, mask_rgb, colored), axis=1)).resize((1536, 384)).save(RUN / f"{split}-sample.png")
             if not any(record["changed_pixels"] for record in records):
                 raise ValueError(f"Pilot has no positive masks in {split}")
             manifest[split] = {"archive_pairs": len(groups), "records": records,
-                               "changed_fraction": float(np.mean(masks))}
+                               "changed_fraction": sum(row["changed_pixels"] for row in records) /
+                               sum(1024**2 - row["ignored_pixels"] for row in records)}
         output[split] = TensorDataset(torch.from_numpy(np.stack(first)).permute(0, 3, 1, 2),
                                       torch.from_numpy(np.stack(second)).permute(0, 3, 1, 2),
                                       torch.from_numpy(np.stack(masks))[:, None])
@@ -128,10 +130,11 @@ def scores(model, dataset, thresholds, shift=0):
             b = F.pad(b[..., :-shift], (shift, 0))
         score = (a - b).abs().mean(dim=1, keepdim=True) if model is None else model(a, b).sigmoid()
         score, truth = score[..., shift:], truth[..., shift:]
+        positive, negative = truth == 1, truth == 0
         for idx, threshold in enumerate(thresholds):
             predicted = score >= threshold
-            totals[idx] += torch.stack(((predicted & truth).sum(), (predicted & ~truth).sum(),
-                                       (~predicted & truth).sum(), (~predicted & ~truth).sum()))
+            totals[idx] += torch.stack(((predicted & positive).sum(), (predicted & negative).sum(),
+                                       (~predicted & positive).sum(), (~predicted & negative).sum()))
     return [measures(*counts) for counts in totals.cpu().tolist()]
 
 
@@ -152,7 +155,9 @@ def train(model, dataset, attention):
         for first, second, truth in loader:
             a, b, truth = first.cuda().float() / 255, second.cuda().float() / 255, truth.cuda().float()
             opt.zero_grad()
-            loss = F.binary_cross_entropy_with_logits(model(a, b), truth, pos_weight=torch.tensor(6., device="cuda"))
+            valid = truth >= 0
+            loss = F.binary_cross_entropy_with_logits(model(a, b)[valid], truth[valid],
+                                                     pos_weight=torch.tensor(6., device="cuda"))
             if not torch.isfinite(loss):
                 raise ValueError("Nonfinite loss")
             loss.backward()

@@ -7,3 +7,5 @@
 | [LEVIR-CC 저자 코드](https://github.com/Chen-Yang-Liu/RSICC) | [배포 카드](https://huggingface.co/datasets/lcybuaa/LEVIR-CC)의 Apache-2.0 표기와 원본 영상 이용 조건을 별도로 확인해야 한다. LEVIR-CD와 영상·지역 중복 여부는 미검증이다. |
 
 이전 Alignment 폴더를 기존 경로와 접근 가능한 작업 공간에서 찾지 못했다. 이번 파일럿은 이전 실험 없이 독립적으로 시작했다.
+
+미러의 학습 표본 3개에서 공식 이진값 외 회색 마스크 값 156을 13픽셀 발견했다. 해당 값은 학습 손실과 평가 혼동 행렬에서 제외한다. 다른 예외 값이 나타나면 실행을 중지한다.
