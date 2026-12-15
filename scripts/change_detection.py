@@ -35,7 +35,7 @@ def archive_pairs(archive):
     return groups
 
 
-def parse(archive, pair):
+def parse(archive, pair, ignored=(156,)):
     images = []
     for key in ("A", "B", "label"):
         with Image.open(io.BytesIO(archive.read(pair[key]))) as image:
@@ -43,9 +43,9 @@ def parse(archive, pair):
     first, second, mask = images
     if first.shape != (1024, 1024, 3) or second.shape != first.shape or mask.shape != first.shape[:2]:
         raise ValueError(f"Unexpected image shapes {[image.shape for image in images]}")
-    if not np.isin(mask, [0, 1, 156, 255]).all():
+    if not np.isin(mask, (0, 1, 255, *ignored)).all():
         raise ValueError("Expected a binary mask")
-    return first, second, np.where(mask == 156, -1, mask > 0).astype(np.int8)
+    return first, second, np.where(np.isin(mask, ignored), -1, mask > 0).astype(np.int8)
 
 
 def prepare():
