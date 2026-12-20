@@ -88,7 +88,17 @@ if vlm:
         report.append(f"| {name} | {row['token_f1']:.4f} | {row['rouge_l']:.4f} | {extra.get('bleu4',float('nan')):.4f} | {extra.get('cider',float('nan')):.4f} |")
     report.append("BLEU-4는 corpus clipped precision, CIDEr는 평가 참조 문서의 n-gram IDF를 사용하는 비-D 구현이다.")
 else:
-    report.append("\nVLM 본학습 및 4조건 평가 결과 생성 대기 또는 실행 실패.")
+    report.append("\nVLM 본학습 및 4조건 비교는 진행 중이거나 오류로 중단됐다.")
+    partial={}
+    for condition in ("base","base-mask","lora","lora-mask"):
+        row=read(ROOT/f"vlm/{condition}.json")
+        if row:
+            partial[condition]={"examples":row["examples"],**row["means"],**caption_metrics(row["predictions"])}
+    if partial:
+        summary["vlm_partial"]=partial
+        report+=["","완료된 조건의 중간 지표.","","| 조건 | Token F1 | ROUGE-L | BLEU-4 | CIDEr |","|---|---:|---:|---:|---:|"]
+        for name,row in partial.items():
+            report.append(f"| {name} | {row['token_f1']:.4f} | {row['rouge_l']:.4f} | {row['bleu4']:.4f} | {row['cider']:.4f} |")
 audit=read(ROOT/"leakage-audit.json")
 if audit:
     summary["leakage_audit"]=audit
@@ -105,6 +115,11 @@ if integration:
     report+=["","### 통합 추론",f"실제 평가 이미지 쌍에서 변화 마스크와 ROI를 생성하고 LoRA 모델의 설명을 저장했다. 검출 면적 비율 {integration['changed_fraction']:.4f}, 실행 시간 {integration['elapsed_seconds']:.2f}초. 원본 이미지와 생성 캡션은 로컬에서 확인한다."]
 else:
     report.append("\n통합 CLI 실제 시연 결과 생성 대기 또는 실행 실패.")
+report+=["","## 실행 상태","", "| 작업 | 상태 |","|---|---|"]
+for name in ("vlm","vision","integration"):
+    marker=ROOT/name/"exit"
+    status=("정상 종료" if marker.read_text().strip()=="0" else "오류 종료 "+marker.read_text().strip()) if marker.exists() else "실행 중 또는 대기"
+    report.append(f"| {name} | {status} |")
 report+=["","## 연구 한계","멀티스펙트럼 기준선과 고해상도 심층 모델의 데이터·학습 조건이 다르다. 변화 픽셀을 이상 사건의 대리 라벨로 사용했다. 캡션 자동 텍스트 유사도는 변화의 의미적 사실성을 완전히 측정하지 못한다. VLM 8B 비교와 실제 불규칙 장기 시계열은 미검증이다.",
          "데이터·가중치·원본 영상·캡션은 서버 로컬에 보관한다. 공개 저장소용 결과에는 집계 지표만 포함한다.",
          "[OSCD 출처](https://rcdaudt.github.io/oscd/) · [LEVIR-CD](https://justchenhao.github.io/LEVIR/) · [LEVIR-CC](https://github.com/Chen-Yang-Liu/RSICC)"]
