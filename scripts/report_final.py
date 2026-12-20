@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import statistics
+from caption_metrics import caption_metrics
 
 ROOT=Path("artifacts/final-study")
 OUT=Path("docs/results")
@@ -74,10 +75,18 @@ else:
 vlm=read(ROOT/"vlm/metrics.json")
 if vlm:
     summary["vlm"]={k:v for k,v in vlm.items() if k!="training_loss"}
+    caption_scores={}
+    for name in vlm["conditions"]:
+        predictions=read(ROOT/f"vlm/{name}.json")
+        if predictions:
+            caption_scores[name]=caption_metrics(predictions["predictions"])
+    summary["vlm"]["additional_caption_metrics"]=caption_scores
     report+=["","### Qwen3-VL 변화 설명",f"LEVIR-CC 학습 {vlm['train_examples']}·검증 {vlm['val_examples']}·테스트 {vlm['test_examples']}개. 4B LoRA 1회 학습과 예측 마스크 입력의 4조건 비교. 토큰 F1과 ROUGE-L은 참조 문장 중 최대 일치값을 예제별 평균했다.",
-             "", "| 조건 | Token F1 | ROUGE-L |","|---|---:|---:|"]
+             "", "| 조건 | Token F1 | ROUGE-L | BLEU-4 | CIDEr |","|---|---:|---:|---:|---:|"]
     for name,row in vlm["conditions"].items():
-        report.append(f"| {name} | {row['token_f1']:.4f} | {row['rouge_l']:.4f} |")
+        extra=caption_scores.get(name,{})
+        report.append(f"| {name} | {row['token_f1']:.4f} | {row['rouge_l']:.4f} | {extra.get('bleu4',float('nan')):.4f} | {extra.get('cider',float('nan')):.4f} |")
+    report.append("BLEU-4는 corpus clipped precision, CIDEr는 평가 참조 문서의 n-gram IDF를 사용하는 비-D 구현이다.")
 else:
     report.append("\nVLM 본학습 및 4조건 평가 결과 생성 대기 또는 실행 실패.")
 audit=read(ROOT/"leakage-audit.json")

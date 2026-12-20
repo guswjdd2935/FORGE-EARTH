@@ -1,5 +1,6 @@
 """Robustness and normal-feature anomaly experiments on fixed LEVIR-CD splits."""
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -100,6 +101,7 @@ def anomaly(model, train_set, val_set, test_set):
 
 def main():
     OUT.mkdir(parents=True,exist_ok=True)
+    os.environ.setdefault("TORCH_HOME",str(SOURCE/"torch-cache"))
     torch.set_num_threads(2)
     train_set,val_set,test_set = [train.Tiles(x) for x in ("train","val","test")]
     configs = json.loads((SOURCE/"metrics.json").read_text())

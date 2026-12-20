@@ -382,5 +382,31 @@
       "seed": 42,
       "f1": 0.9035265209462484
     }
-  ]
+  ],
+  "leakage_audit": {
+    "samples": {
+      "train": 1024,
+      "val": 64,
+      "test": 128
+    },
+    "cross_dataset_exact_rgb_pair_counts": {
+      "train": {
+        "train": 928,
+        "val": 0,
+        "test": 0
+      },
+      "val": {
+        "train": 0,
+        "val": 51,
+        "test": 0
+      },
+      "test": {
+        "train": 0,
+        "val": 0,
+        "test": 120
+      }
+    },
+    "caption_cross_split_image_hashes": 0,
+    "scope": "Exact decoded 256x256 RGB equality, either timestamp. Geographic and near-duplicate overlap unverified."
+  }
 }
