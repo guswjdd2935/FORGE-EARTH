@@ -20,3 +20,14 @@
 - scripts/report_final.py: 확보된 집계 지표를 보고서로 내보낸다.
 
 원본 데이터는 공급자 이용 조건을 따르며 저장소에 포함하지 않는다. 실행별 체크포인트와 로그는 artifacts/final-study에 보관된다.
+
+### 통합 추론
+
+정합된 두 RGB 영상에서 변화 마스크, 후보 영역 좌표, 변화 면적 비율 및 Qwen3-VL 설명을 생성한다. 본학습 어댑터 경로를 제공하면 학습 모델을 사용한다.
+
+```bash
+conda activate khj
+export PYTHONPATH=artifacts/vlm-prep/vendor
+export LD_PRELOAD="$CONDA_PREFIX/lib/libstdc++.so.6"
+python -m scripts.infer_change t1.png t2.png --output artifacts/demo --adapter artifacts/final-study/vlm/adapter
+```
