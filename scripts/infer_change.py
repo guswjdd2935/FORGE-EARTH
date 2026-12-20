@@ -36,7 +36,7 @@ def main():
     detector=ChangeNet(False,cfg["multiscale"],cfg["attention"]).cuda().eval()
     state=torch.load(root/f"{chosen}-best.pt",weights_only=True)
     detector.load_state_dict(state["model"])
-    arrays=[torch.from_numpy(np.asarray(image).copy()).permute(2,0,1)[None].cuda() for image in (first,second)]
+    arrays=[torch.from_numpy(np.asarray(image).copy()).permute(2,0,1)[None].cuda().float() for image in (first,second)]
     padding=(0,(-width)%256,0,(-height)%256)
     arrays=[F.pad(array,padding,mode="replicate") for array in arrays]
     mask=np.zeros((height+padding[3],width+padding[1]),dtype=bool)
