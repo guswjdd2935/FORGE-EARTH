@@ -1,0 +1,21 @@
+{
+  "upstream": {
+    "bit": {
+      "history": [
+        {
+          "epoch": 1,
+          "loss": 0.3479090886169605,
+          "seconds": 65.51963633392006,
+          "validation_f1": 0.852945664634563
+        },
+        {
+          "epoch": 2,
+          "loss": 0.225421029865072,
+          "seconds": 63.06912902649492,
+          "validation_f1": 0.8724280361978348
+        }
+      ],
+      "pending_test": true
+    }
+  }
+}

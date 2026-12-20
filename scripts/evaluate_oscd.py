@@ -21,7 +21,7 @@ def raster(archive,name):
         return np.asarray(image).copy()
 
 
-def cities():
+def cities(spatial=False):
     with ZipFile(ROOT/"Images.zip") as images:
         index={tuple(Path(name).parts[-3:]):name for name in images.namelist() if name.endswith(".tif")}
         for split in ("Train Labels","Test Labels"):
@@ -41,8 +41,11 @@ def cities():
                         arrays.append(np.stack(bands,axis=-1).astype(np.float32)/10000)
                     left,right=arrays
                     valid=np.isfinite(left).all(-1)&np.isfinite(right).all(-1)&(left>0).any(-1)&(right>0).any(-1)
-                    features=np.abs(left-right)[valid]
-                    yield city,split,features,(mask[valid]==2).astype(int)
+                    if spatial:
+                        yield city,split,left,right,np.where(valid,mask==2,-1).astype(np.int8)
+                    else:
+                        features=np.abs(left-right)[valid]
+                        yield city,split,features,(mask[valid]==2).astype(int)
 
 
 def evaluate(model,records,channels,threshold=None):

@@ -31,3 +31,22 @@ export PYTHONPATH=artifacts/vlm-prep/vendor
 export LD_PRELOAD="$CONDA_PREFIX/lib/libstdc++.so.6"
 python -m scripts.infer_change t1.png t2.png --output artifacts/demo --adapter artifacts/final-study/vlm/adapter
 ```
+
+## 후속 모델 비교와 개선
+
+[후속 연구](docs/EXTENSIONS.md) · [집계 JSON](docs/results/extensions.json)
+
+- 공식 BIT와 STANet PAM 고정 리비전 연결 및 동일 분할 재학습.
+- 검증 기반 신뢰도 게이트를 적용한 수평 정합 보정.
+- OSCD 도시 단위 RGB·13밴드 Siamese U-Net 비교.
+- 동일 LEVIR-CC 학습 예산의 예측 마스크 인식 LoRA.
+
+공식 소스는 scripts/fetch_upstream.sh로 확보한다. BIT의 추가 의존성은 다음 명령으로 프로젝트 안에 설치할 수 있다.
+
+```bash
+conda activate khj
+python -m pip install --no-deps --target artifacts/extensions/vendor/python einops==0.8.2
+scripts/status_extensions.sh
+```
+
+각 실험은 nohup scripts/run_extension.sh bit 또는 stanet, alignment, oscd, vlm 인자로 재개한다. 공유 GPU 잠금과 실험별 체크포인트를 사용한다. scripts/publish_extensions.sh는 모든 작업 종료 후 집계 결과를 GitHub에 반영한다.
