@@ -90,6 +90,12 @@ if audit:
     report.append(f"캡션 분할 간 정확 일치 이미지 해시 {audit['caption_cross_split_image_hashes']}개.")
 else:
     report.append("\n교차 데이터셋 정확 일치 검사 결과 생성 대기 또는 실행 실패.")
+integration=read(ROOT/"integration/result.json")
+if integration:
+    summary["integration"]={k:integration[k] for k in ("detector","threshold_bin","change_detected","changed_fraction","elapsed_seconds")}
+    report+=["","### 통합 추론",f"실제 평가 이미지 쌍에서 변화 마스크와 ROI를 생성하고 LoRA 모델의 설명을 저장했다. 검출 면적 비율 {integration['changed_fraction']:.4f}, 실행 시간 {integration['elapsed_seconds']:.2f}초. 원본 이미지와 생성 캡션은 로컬에서 확인한다."]
+else:
+    report.append("\n통합 CLI 실제 시연 결과 생성 대기 또는 실행 실패.")
 report+=["","## 연구 한계","멀티스펙트럼 기준선과 고해상도 심층 모델의 데이터·학습 조건이 다르다. 변화 픽셀을 이상 사건의 대리 라벨로 사용했다. 캡션 자동 텍스트 유사도는 변화의 의미적 사실성을 완전히 측정하지 못한다. VLM 8B 비교와 실제 불규칙 장기 시계열은 미검증이다.",
          "데이터·가중치·원본 영상·캡션은 서버 로컬에 보관한다. 공개 저장소용 결과에는 집계 지표만 포함한다.",
          "[OSCD 출처](https://rcdaudt.github.io/oscd/) · [LEVIR-CD](https://justchenhao.github.io/LEVIR/) · [LEVIR-CC](https://github.com/Chen-Yang-Liu/RSICC)"]
