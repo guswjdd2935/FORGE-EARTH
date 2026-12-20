@@ -56,6 +56,42 @@ def robustness(model, threshold, dataset, condition):
     return {k:v for k,v in metrics.items() if k not in ("pr_curve","positive_histogram","negative_histogram")}
 
 
+def horizontal_correction(first,second,max_shift=8):
+    a,b=[image.float().mean(1) for image in (first,second)]
+    window=torch.hann_window(a.shape[-2],device=a.device)[:,None]*torch.hann_window(a.shape[-1],device=a.device)[None,:]
+    a,b=[(image-image.mean((-1,-2),keepdim=True))*window for image in (a,b)]
+    cross=torch.fft.rfft2(a)*torch.fft.rfft2(b).conj()
+    corr=torch.fft.irfft2(cross/cross.abs().clamp_min(1e-8),s=a.shape[-2:])
+    shifts=torch.arange(-max_shift,max_shift+1,device=a.device)
+    best=corr[:,0,shifts%a.shape[-1]].argmax(1)
+    return shifts[best]
+
+
+@torch.inference_mode()
+def alignment(model,threshold,dataset,shift,correct):
+    hist=torch.zeros(512,dtype=torch.long,device="cuda")
+    estimated=[]
+    for batch in train.loader(dataset):
+        batch=batch.cuda()
+        a,b=batch[:,:3],train.translate(batch[:,3:6],shift)
+        if correct:
+            corrections=horizontal_correction(a,b)
+            b=torch.cat([train.translate(image[None],int(dx)) for image,dx in zip(b,corrections)])
+            estimated.extend(corrections.cpu().tolist())
+        with torch.autocast("cuda",dtype=torch.bfloat16):
+            logits=model(train.normalize(a),train.normalize(b))
+        # Both conditions exclude 16 pixels per side, including double-shift padding.
+        truth=(batch[:,6:7].long()-1)[...,16:-16].flatten()
+        bins=(logits[...,16:-16].float().sigmoid().flatten()*255).floor().long()
+        valid=truth>=0
+        hist+=torch.bincount(bins[valid]+256*truth[valid],minlength=512)
+    row=train.histogram_metrics(hist.cpu().numpy(),threshold)
+    result={k:v for k,v in row.items() if k not in ("pr_curve","positive_histogram","negative_histogram")}
+    if estimated:
+        result["correct_shift_fraction"]=float(np.mean(np.asarray(estimated)==-shift))
+    return result
+
+
 @torch.inference_mode()
 def anomaly(model, train_set, val_set, test_set):
     # Normal-only fit uses training-mask-confirmed unchanged 16x16 feature cells.
@@ -115,6 +151,14 @@ def main():
                        ("clean","brightness","noise","blur","half-resolution","quarter-resolution")}
         train.atomic_json(robustness_path,results)
         print(name,{k:round(v["f1"],4) for k,v in results[name].items()},flush=True)
+    if not (OUT/"alignment.json").exists():
+        name=max(configs,key=lambda key:configs[key]["validation"]["f1"])
+        model,threshold=load_model(name,configs)
+        comparisons={}
+        for shift in (0,1,2,4,8):
+            comparisons[shift]={"uncorrected":alignment(model,threshold,test_set,shift,False),
+                                "phase_correlation":alignment(model,threshold,test_set,shift,True)}
+        train.atomic_json(OUT/"alignment.json",{"model":name,"common_crop_pixels_each_side":16,"shifts":comparisons})
     if not (OUT/"anomaly.json").exists():
         name=max(configs,key=lambda key:configs[key]["validation"]["f1"])
         model,_=load_model(name,configs)

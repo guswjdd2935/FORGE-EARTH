@@ -40,6 +40,15 @@ if robust:
         report.append("| "+name+" | "+" | ".join(f"{row['f1']:.4f}" for row in conditions.values())+" |")
 else:
     report.append("강건성 평가 결과 생성 대기 또는 실행 실패. 로컬 로그에서 상태를 확인한다.")
+alignment=read(ROOT/"vision/alignment.json")
+if alignment:
+    summary["alignment"]=alignment
+    report+=["","### 정합 보정 비교","위상 상관으로 수평 이동을 추정하고 역이동한다. 양 조건 모두 좌우 16픽셀을 제외했다.","",
+             "| 이동량 | 보정 전 F1 | 보정 후 F1 | 이동 추정 정확도 |","|---:|---:|---:|---:|"]
+    for shift,row in alignment["shifts"].items():
+        report.append(f"| {shift} | {row['uncorrected']['f1']:.4f} | {row['phase_correlation']['f1']:.4f} | {row['phase_correlation']['correct_shift_fraction']:.4f} |")
+else:
+    report.append("\n정합 보정 결과 생성 대기 또는 실행 실패.")
 anomaly=read(ROOT/"vision/anomaly.json")
 if anomaly:
     summary["anomaly"]=anomaly
